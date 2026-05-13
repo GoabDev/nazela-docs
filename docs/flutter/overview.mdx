@@ -1,0 +1,97 @@
+---
+title: "Flutter Overview"
+description: "What the Flutter PWA should call and in what order."
+---
+
+# Flutter Overview
+
+This page describes the basic flow the Flutter developer should implement.
+
+Read [Flutter Setup](/docs/flutter/setup) first. That page contains the exact Supabase initialization and call patterns this app should use.
+
+## Recommended build order
+
+1. authentication and session handling
+2. business list page
+3. business detail page
+4. service selection
+5. staff selection or `Any available staff`
+6. date and availability view
+7. booking submit and checkout handoff
+8. payment return state page
+9. customer bookings page
+
+## Core frontend rule
+
+Do not recreate backend business rules in Flutter.
+
+Flutter should:
+
+- ask the backend for availability
+- ask the backend to create bookings
+- ask the backend to start checkout
+- reload booking state after payment return
+
+## Required Supabase usage
+
+Flutter will need:
+
+- Supabase Auth
+- PostgREST / RPC
+- Edge Functions
+
+## Backend endpoints and functions the app should use
+
+### RPC
+
+- `get_available_slots`
+
+### Edge Functions
+
+- `start-booking-checkout`
+
+### Database reads
+
+The app can also read:
+
+- businesses
+- services
+- staff_profiles
+- business_hours if needed for UI context
+- appointments for the authenticated customer
+
+## Suggested page flow
+
+### Business page
+
+Display:
+
+- business details
+- visible services
+- visible staff
+
+### Slot selection page
+
+Collect:
+
+- selected service
+- selected date
+- optional selected staff
+
+Call:
+
+- `get_available_slots`
+
+### Submit booking
+
+Call:
+
+- `start-booking-checkout`
+
+If payment is required:
+
+- redirect to Paystack
+
+If payment is not required:
+
+- show success UI immediately

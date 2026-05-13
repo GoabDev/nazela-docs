@@ -1,0 +1,160 @@
+---
+title: "Architecture"
+description: "How Nazela's backend is structured and why it works this way."
+---
+
+# Architecture
+
+## Core idea
+
+Nazela is a multi-tenant booking platform.
+
+That means:
+
+- many businesses share one database
+- each business must be isolated from the others
+- bookings and payments must still behave correctly
+
+## Main business entities
+
+### Profiles
+
+`profiles` represent authenticated users.
+
+They store:
+
+- identity
+- basic contact info
+
+They do **not** define business permissions by themselves.
+
+### Businesses
+
+`businesses` are the tenant records.
+
+Each business can have:
+
+- services
+- staff profiles
+- business hours
+- appointments
+- payment settings
+
+### Business memberships
+
+`business_memberships` define who can operate inside a business.
+
+Possible roles:
+
+- `owner`
+- `manager`
+- `staff`
+
+This is the authorization layer.
+
+### Staff profiles
+
+`staff_profiles` define who can actually receive bookings.
+
+This is the scheduling layer.
+
+Important:
+
+- a person can be a business owner and also a bookable staff member
+- a solo business owner will usually also have one `staff_profile`
+
+## Why memberships and staff are separate
+
+Because they solve different problems:
+
+- memberships answer: who can manage the business?
+- staff profiles answer: who can take appointments?
+
+Examples:
+
+- a salon owner may manage the salon and also cut hair
+- another owner may manage the salon but never take bookings
+
+## Booking model
+
+Every appointment ends up with a concrete `staff_profile_id`.
+
+That is true even when the customer picks:
+
+- `Any available staff`
+
+The backend auto-assigns one compatible available staff member before saving the booking.
+
+Why this matters:
+
+- conflict detection is simpler
+- dashboards are simpler
+- reminders are simpler
+- payment and booking logs stay tied to a real assignee
+
+## Availability model
+
+The frontend does **not** generate slots.
+
+The backend generates available slots based on:
+
+- business hours
+- service duration
+- service buffers
+- staff compatibility
+- existing bookings
+
+This is important because the backend is the source of truth for actual bookability.
+
+## Payment model
+
+Payment policy is controlled by the business.
+
+Possible values:
+
+- `none`
+- `half`
+- `full`
+
+The backend snapshots payment requirements onto the appointment when the booking is created.
+
+That prevents later business config changes from mutating old bookings.
+
+## External systems
+
+Paystack is external to the database.
+
+So:
+
+- a single literal ACID transaction across Supabase and Paystack is not possible
+
+The correct model is:
+
+- ACID inside Postgres
+- idempotent provider references
+- signed webhook verification
+- server-side finalization
+
+## Current Edge Functions
+
+### `start-booking-checkout`
+
+Used by the frontend.
+
+It:
+
+- creates the appointment
+- prepares payment if needed
+- initializes Paystack checkout
+
+### `paystack-webhook`
+
+Used by Paystack only.
+
+It:
+
+- verifies Paystack signature
+- records webhook events
+- verifies the payment with Paystack
+- marks the payment successful
+- advances appointment state

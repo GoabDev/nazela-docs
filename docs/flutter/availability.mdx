@@ -1,0 +1,123 @@
+---
+title: "Availability"
+description: "How Flutter should fetch and render available booking slots."
+---
+
+# Availability
+
+Flutter should use backend availability, not client-generated slots.
+
+## Why
+
+The backend knows:
+
+- business hours
+- service duration
+- service buffers
+- current bookings
+- any-available-staff logic
+
+If Flutter generates slots itself, it will eventually disagree with the booking engine.
+
+## Function to call
+
+RPC:
+
+- `get_available_slots`
+
+## Parameters
+
+- `p_business_id`
+- `p_service_id`
+- `p_booking_date`
+- `p_staff_profile_id`
+- `p_slot_interval_minutes`
+
+## Specific staff flow
+
+If the customer chooses a staff member:
+
+- pass that staff member id as `p_staff_profile_id`
+
+## Any available staff flow
+
+If the customer chooses `Any available staff`:
+
+- pass `null` for `p_staff_profile_id`
+
+The backend will return slots that have one or more compatible available staff members.
+
+## Example Dart request
+
+```dart
+final response = await supabase.rpc('get_available_slots', params: {
+  'p_business_id': businessId,
+  'p_service_id': serviceId,
+  'p_booking_date': bookingDate, // YYYY-MM-DD
+  'p_staff_profile_id': selectedStaffId,
+  'p_slot_interval_minutes': 15,
+});
+```
+
+## Response shape
+
+Each row includes:
+
+- `slot_starts_at`
+- `slot_ends_at`
+- `available_staff_profile_ids`
+- `available_staff_count`
+
+## Example response model in Dart
+
+```dart
+class AvailableSlot {
+  final DateTime slotStartsAt;
+  final DateTime slotEndsAt;
+  final List<String> availableStaffProfileIds;
+  final int availableStaffCount;
+
+  AvailableSlot({
+    required this.slotStartsAt,
+    required this.slotEndsAt,
+    required this.availableStaffProfileIds,
+    required this.availableStaffCount,
+  });
+
+  factory AvailableSlot.fromMap(Map<String, dynamic> map) {
+    return AvailableSlot(
+      slotStartsAt: DateTime.parse(map['slot_starts_at'] as String),
+      slotEndsAt: DateTime.parse(map['slot_ends_at'] as String),
+      availableStaffProfileIds:
+          List<String>.from(map['available_staff_profile_ids'] as List),
+      availableStaffCount: map['available_staff_count'] as int,
+    );
+  }
+}
+```
+
+## Rendering guidance
+
+- Render slots in the business timezone.
+- If there is only one bookable staff member, you can hide explicit staff choice in the UI.
+- If multiple staff exist, offer:
+  - `Any available staff`
+  - specific staff selection
+
+## Important UI rule
+
+If the user chose `Any available staff`, Flutter does not need to decide who gets assigned.
+
+The backend assigns the final staff member during booking.
+
+## Error cases to handle
+
+- business not visible
+- service not active
+- date has no business hours
+- no available staff for that date
+
+Recommended UX:
+
+- show a clear empty state
+- allow changing date or staff filter

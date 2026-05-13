@@ -1,0 +1,114 @@
+---
+title: "Status Models"
+description: "Appointment and payment statuses the frontend must understand."
+---
+
+# Status Models
+
+This page is important for Flutter because the UI must react correctly to backend state.
+
+## Appointment statuses
+
+Current appointment statuses:
+
+- `pending_payment`
+- `pending`
+- `confirmed`
+- `cancelled`
+- `completed`
+- `rejected`
+- `no_show`
+- `expired`
+
+## Meaning of each status
+
+### `pending_payment`
+
+The appointment has been created, but the required booking payment is not complete yet.
+
+This usually happens when the business uses:
+
+- `half`
+- `full`
+
+### `pending`
+
+The payment requirement has been satisfied, but the business still requires manual confirmation.
+
+### `confirmed`
+
+The booking is active and accepted.
+
+### `cancelled`
+
+The booking has been cancelled by either:
+
+- the customer
+- a business-side user
+- a privileged backend path
+
+### `completed`
+
+The appointment was fulfilled successfully.
+
+### `rejected`
+
+The business refused the booking.
+
+### `no_show`
+
+The customer did not attend.
+
+### `expired`
+
+The appointment timed out before the required payment was completed.
+
+## Payment statuses
+
+Current payment statuses:
+
+- `not_required`
+- `awaiting_payment`
+- `paid`
+- `failed`
+- `expired`
+- `refunded`
+- `partially_refunded`
+
+## Meaning of each payment status
+
+### `not_required`
+
+No online payment was needed to create the booking.
+
+### `awaiting_payment`
+
+The booking exists, but the required amount has not yet been confirmed as paid.
+
+### `paid`
+
+The required booking amount has been confirmed server-side.
+
+### `failed`
+
+A payment attempt failed.
+
+### `expired`
+
+The payment window closed before payment completion.
+
+### `refunded`
+
+The paid amount was fully refunded.
+
+### `partially_refunded`
+
+Part of the paid amount was refunded.
+
+## Important frontend rule
+
+The frontend must not infer booking success from the Paystack browser redirect alone.
+
+After redirect return, the app should check the backend state again.
+
+The backend is the source of truth.

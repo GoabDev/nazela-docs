@@ -1,0 +1,54 @@
+---
+title: "Nazela Backend Docs"
+description: "Internal backend and Flutter integration documentation for Nazela."
+---
+
+# Nazela Backend Docs
+
+These docs are for the frontend developer building the Flutter PWA against the Supabase backend.
+
+They explain:
+
+- what backend features already exist
+- how booking works
+- how payment works
+- what Flutter should call
+- what states the UI must handle
+
+## What already exists
+
+The backend currently supports:
+
+- Supabase Auth-backed users and profiles
+- multi-business tenant model
+- owner, manager, and staff memberships
+- staff profiles for booking
+- services
+- business hours
+- availability lookup
+- appointment creation
+- optional specific-staff or any-available-staff booking
+- payment-aware appointments
+- Paystack checkout start
+- Paystack webhook processing
+
+## Read this first
+
+Start with these pages:
+
+1. [Architecture](/docs/architecture)
+2. [Status Models](/docs/status-models)
+3. [Flutter Overview](/docs/flutter/overview)
+4. [Availability](/docs/flutter/availability)
+5. [Booking and Checkout](/docs/flutter/booking-checkout)
+
+## Seeded demo data
+
+A demo business has already been seeded into Supabase for frontend integration:
+
+- business slug: `nazela-demo-studio`
+- service slug: `consultation-session`
+- staff name: `Demo Owner`
+- payment mode: `half`
+
+See [Demo Data](/docs/reference/demo-data).

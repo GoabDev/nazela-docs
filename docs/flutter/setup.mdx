@@ -1,0 +1,273 @@
+---
+title: "Flutter Setup"
+description: "Exact Supabase setup and calling patterns for the Flutter PWA."
+---
+
+# Flutter Setup
+
+This page gives the Flutter developer the exact backend setup and calling pattern to use.
+
+## Project values
+
+Use these values in the Flutter app:
+
+- Supabase URL: `https://ivhkcbbhdqbtcrcutshu.supabase.co`
+- Supabase key: use the project publishable key from the Supabase dashboard
+- RPC used by booking flow: `get_available_slots`
+- Edge Function used by booking flow: `start-booking-checkout`
+
+Do not use the `service_role` key in Flutter.
+
+## Required Flutter packages
+
+At minimum:
+
+```yaml
+dependencies:
+  supabase_flutter: ^2.0.0
+```
+
+## PWA and web routing
+
+For the Flutter web/PWA build, use the path URL strategy so redirects and return URLs behave more predictably on web:
+
+```dart
+import 'package:flutter_web_plugins/url_strategy.dart';
+
+void main() {
+  usePathUrlStrategy();
+}
+```
+
+## Supabase initialization
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy();
+
+  await Supabase.initialize(
+    url: 'https://ivhkcbbhdqbtcrcutshu.supabase.co',
+    anonKey: 'YOUR_SUPABASE_PUBLISHABLE_KEY',
+  );
+
+  runApp(const MyApp());
+}
+
+final supabase = Supabase.instance.client;
+```
+
+Supabase’s current Flutter setup docs also use `Supabase.initialize(...)` with the project URL and a publishable key.
+
+## Session and auth handling
+
+Use the current session from the Supabase client:
+
+```dart
+Session? get currentSession => supabase.auth.currentSession;
+User? get currentUser => supabase.auth.currentUser;
+
+bool get isSignedIn => currentSession != null;
+```
+
+Watch auth state changes once near the app shell or router layer:
+
+```dart
+late final StreamSubscription<AuthState> authSub;
+
+@override
+void initState() {
+  super.initState();
+  authSub = supabase.auth.onAuthStateChange.listen((data) {
+    final session = data.session;
+    // route to signed-in or signed-out shell
+  });
+}
+
+@override
+void dispose() {
+  authSub.cancel();
+  super.dispose();
+}
+```
+
+The booking checkout flow requires an authenticated user. If the user is not signed in, block booking submission and prompt sign-in first.
+
+## Reading normal tables
+
+Use normal `from(...).select(...)` calls for read-only UI data:
+
+```dart
+final businesses = await supabase
+    .from('businesses')
+    .select('id, name, slug, booking_payment_mode')
+    .eq('is_active', true)
+    .eq('is_verified', true);
+```
+
+Use the backend as the source of truth. Do not derive business rules in Flutter from partial table reads.
+
+## Calling the availability RPC
+
+Use `rpc(...)` for slot generation:
+
+```dart
+final rows = await supabase.rpc('get_available_slots', params: {
+  'p_business_id': businessId,
+  'p_service_id': serviceId,
+  'p_booking_date': bookingDate, // YYYY-MM-DD
+  'p_staff_profile_id': selectedStaffId,
+  'p_slot_interval_minutes': 15,
+});
+```
+
+Rules:
+
+- pass a specific `staff_profile_id` if the customer selected a staff member
+- pass `null` if the customer selected `Any available staff`
+- always treat the RPC response as authoritative
+
+## Calling the checkout Edge Function
+
+Use `functions.invoke(...)` for booking submission:
+
+```dart
+final response = await supabase.functions.invoke(
+  'start-booking-checkout',
+  body: {
+    'business_id': businessId,
+    'service_id': serviceId,
+    'starts_at': selectedSlotStart.toUtc().toIso8601String(),
+    'staff_profile_id': selectedStaffId,
+    'customer_note': customerNote,
+  },
+);
+
+final data = response.data as Map<String, dynamic>;
+```
+
+Supabase’s current Dart reference uses this same `supabase.functions.invoke('function-name', body: {...})` pattern.
+
+Because the function is deployed with JWT verification enabled, call it from an authenticated client session.
+
+## Expected checkout handling
+
+If `checkout_required` is `false`:
+
+- show success immediately
+- navigate to booking details or the customer bookings list
+
+If `checkout_required` is `true`:
+
+- open `authorization_url`
+- do not mark the booking as paid yet
+- after Paystack returns, reload the booking state from Supabase
+
+## Minimal Dart models
+
+```dart
+class AvailableSlot {
+  final DateTime slotStartsAt;
+  final DateTime slotEndsAt;
+  final List<String> availableStaffProfileIds;
+  final int availableStaffCount;
+
+  AvailableSlot({
+    required this.slotStartsAt,
+    required this.slotEndsAt,
+    required this.availableStaffProfileIds,
+    required this.availableStaffCount,
+  });
+
+  factory AvailableSlot.fromMap(Map<String, dynamic> map) {
+    return AvailableSlot(
+      slotStartsAt: DateTime.parse(map['slot_starts_at'] as String),
+      slotEndsAt: DateTime.parse(map['slot_ends_at'] as String),
+      availableStaffProfileIds:
+          List<String>.from(map['available_staff_profile_ids'] as List),
+      availableStaffCount: map['available_staff_count'] as int,
+    );
+  }
+}
+
+class CheckoutAppointment {
+  final String id;
+  final String status;
+  final String paymentStatus;
+
+  CheckoutAppointment({
+    required this.id,
+    required this.status,
+    required this.paymentStatus,
+  });
+
+  factory CheckoutAppointment.fromMap(Map<String, dynamic> map) {
+    return CheckoutAppointment(
+      id: map['id'] as String,
+      status: map['status'] as String,
+      paymentStatus: map['payment_status'] as String,
+    );
+  }
+}
+
+class CheckoutResult {
+  final bool checkoutRequired;
+  final CheckoutAppointment appointment;
+  final String? authorizationUrl;
+  final String? reference;
+
+  CheckoutResult({
+    required this.checkoutRequired,
+    required this.appointment,
+    this.authorizationUrl,
+    this.reference,
+  });
+
+  factory CheckoutResult.fromMap(Map<String, dynamic> map) {
+    return CheckoutResult(
+      checkoutRequired: map['checkout_required'] as bool,
+      appointment: CheckoutAppointment.fromMap(
+        map['appointment'] as Map<String, dynamic>,
+      ),
+      authorizationUrl: map['authorization_url'] as String?,
+      reference: map['reference'] as String?,
+    );
+  }
+}
+```
+
+## Current demo records
+
+The seeded demo business already exists in the connected project:
+
+- business slug: `nazela-demo-studio`
+- service slug: `consultation-session`
+- payment mode: `half`
+
+That is the fastest target for the first Flutter integration.
+
+## Frontend guardrails
+
+Do:
+
+- read availability from `get_available_slots`
+- submit bookings only through `start-booking-checkout`
+- reload booking state after Paystack return
+- keep the publishable key in the Flutter client
+
+Do not:
+
+- insert appointments directly from Flutter
+- call `prepare_appointment_payment` directly in the normal booking flow
+- expose or embed the service role key
+- assume Paystack return means payment was finalized
+
+## Useful official references
+
+- Supabase Flutter getting started: https://supabase.com/docs/guides/getting-started/tutorials/with-flutter
+- Supabase Dart `invoke()`: https://supabase.com/docs/reference/dart/functions-invoke
+- Supabase database functions: https://supabase.com/docs/guides/database/functions

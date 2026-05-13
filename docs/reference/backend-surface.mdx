@@ -1,0 +1,60 @@
+---
+title: "Backend Surface"
+description: "Current backend functions and tables the frontend should care about."
+---
+
+# Backend Surface
+
+This page lists the main backend surface the Flutter frontend should care about.
+
+## RPCs
+
+### `get_available_slots`
+
+Purpose:
+
+- fetch bookable slots
+
+### `prepare_appointment_payment`
+
+Purpose:
+
+- internal part of checkout flow
+
+Frontend should not call this directly in the normal booking UX.
+
+## Edge Functions
+
+### `start-booking-checkout`
+
+Purpose:
+
+- create booking
+- start Paystack flow if required
+
+Frontend should call this directly.
+
+### `paystack-webhook`
+
+Purpose:
+
+- receive Paystack webhooks
+- finalize payment server-side
+
+Frontend does not call this.
+
+## Main tables the frontend may read
+
+- `businesses`
+- `services`
+- `staff_profiles`
+- `business_hours`
+- `appointments`
+- `appointment_payments` only if business-side reporting later needs it
+
+## Tables the frontend should not depend on directly
+
+- `appointment_logs`
+- `private.payment_webhook_events`
+
+Those are backend/internal operational layers.

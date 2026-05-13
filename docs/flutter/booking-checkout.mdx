@@ -1,0 +1,128 @@
+---
+title: "Booking and Checkout"
+description: "How Flutter should submit bookings and start Paystack checkout."
+---
+
+# Booking and Checkout
+
+Flutter should not create bookings by calling raw database insert paths.
+
+Use the Edge Function:
+
+- `start-booking-checkout`
+
+## Why this function exists
+
+It handles:
+
+- appointment creation
+- automatic staff assignment
+- payment requirement detection
+- payment initialization
+- Paystack checkout handoff
+
+## Request method
+
+- `POST`
+
+## Auth
+
+- user must be signed in
+
+## Request payload
+
+```json
+{
+  "business_id": "uuid",
+  "service_id": "uuid",
+  "starts_at": "2026-05-13T10:00:00.000Z",
+  "staff_profile_id": "uuid or null",
+  "customer_note": "optional text"
+}
+```
+
+## Dart example
+
+```dart
+final response = await supabase.functions.invoke(
+  'start-booking-checkout',
+  body: {
+    'business_id': businessId,
+    'service_id': serviceId,
+    'starts_at': selectedSlotStart.toUtc().toIso8601String(),
+    'staff_profile_id': selectedStaffId,
+    'customer_note': customerNote,
+  },
+);
+```
+
+## Response case 1: no payment required
+
+```json
+{
+  "checkout_required": false,
+  "appointment": {
+    "id": "uuid",
+    "status": "confirmed",
+    "payment_status": "not_required"
+  }
+}
+```
+
+### Flutter behavior
+
+- show booking success
+- navigate to booking detail or bookings list
+
+## Response case 2: payment required
+
+```json
+{
+  "checkout_required": true,
+  "appointment": {
+    "id": "uuid",
+    "status": "pending_payment",
+    "payment_status": "awaiting_payment"
+  },
+  "payment": {
+    "id": "uuid",
+    "provider_reference": "nazela_xxx",
+    "amount_subunit": 1000000,
+    "currency_code": "NGN",
+    "payment_mode": "half"
+  },
+  "authorization_url": "https://checkout.paystack.com/...",
+  "access_code": "string",
+  "reference": "nazela_xxx"
+}
+```
+
+### Flutter behavior
+
+- open the returned `authorization_url`
+- do not show final success yet
+- wait for return and reload backend state
+
+## Important frontend rule
+
+Do not assume:
+
+- booking is fully complete
+- payment is successful
+
+just because the browser returned from Paystack.
+
+The backend webhook finalizes that.
+
+## Common booking errors
+
+- selected staff no longer available
+- no compatible staff available
+- slot outside business hours
+- payment initialization failed
+
+Recommended UI behavior:
+
+- show clear error
+- refresh availability if the slot may have been taken
+- allow retry

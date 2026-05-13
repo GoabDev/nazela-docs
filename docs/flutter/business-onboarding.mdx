@@ -1,0 +1,72 @@
+---
+title: "Business Onboarding"
+description: "What business setup screens must collect so the backend can support booking."
+---
+
+# Business Onboarding
+
+Even if the frontend team is not building admin features first, this page matters because real businesses cannot go live without this setup.
+
+## Minimum business setup requirements
+
+The business-side app must eventually support:
+
+- create business
+- create owner-linked staff profile if owner accepts bookings
+- add services
+- map services to staff
+- set opening hours
+- choose payment mode
+
+## Required business settings
+
+### Payment mode
+
+Field:
+
+- `booking_payment_mode`
+
+Allowed values:
+
+- `none`
+- `half`
+- `full`
+
+### Payment timeout
+
+Field:
+
+- `booking_payment_timeout_minutes`
+
+This controls how long an unpaid booking can remain reserved before expiry.
+
+## Solo business setup
+
+For a solo business:
+
+- create the business
+- create an owner `business_membership`
+- create one owner-linked `staff_profile`
+- assign services to that staff profile
+
+That gives the backend everything it needs to support:
+
+- specific staff selection
+- any available staff flow
+
+## Team business setup
+
+For multi-staff businesses:
+
+- create multiple `staff_profiles`
+- map services to the staff who can perform them
+
+## Why this matters for booking
+
+If service-to-staff mapping is wrong:
+
+- availability becomes wrong
+- booking assignment becomes wrong
+- checkout flow becomes wrong
+
+So onboarding data quality matters.

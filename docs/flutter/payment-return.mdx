@@ -1,0 +1,93 @@
+---
+title: "Payment Return Handling"
+description: "How Flutter should behave after the user returns from Paystack."
+---
+
+# Payment Return Handling
+
+This page is important because the frontend must not trust the browser redirect alone.
+
+## What happens after Paystack checkout
+
+After the user pays, Paystack may redirect the browser back to the app.
+
+That redirect does **not** mean the payment is finalized in your database yet.
+
+The real confirmation path is:
+
+1. Paystack sends webhook
+2. backend verifies signature
+3. backend verifies transaction
+4. backend marks payment successful
+5. backend updates appointment status
+
+## Flutter rule
+
+After return from Paystack:
+
+- show `Processing payment...`
+- reload backend state
+- wait for final status from the backend
+
+## What to check
+
+Look at the appointment:
+
+- `payment_status`
+- `status`
+
+## Successful outcome
+
+Expected values:
+
+- `payment_status = paid`
+- `status = confirmed` or `pending`
+
+## Still processing
+
+Possible values:
+
+- `payment_status = awaiting_payment`
+- `status = pending_payment`
+
+If that happens:
+
+- show a retry or refresh state
+- do not claim success yet
+
+## Failure states
+
+Possible values:
+
+- `payment_status = failed`
+- `payment_status = expired`
+- `status = expired`
+
+Recommended UI:
+
+- show payment incomplete or expired message
+- allow re-attempt if product wants that flow later
+
+## Suggested Flutter page states
+
+### State 1
+
+`Processing payment...`
+
+### State 2
+
+`Payment confirmed. Your booking is active.`
+
+### State 3
+
+`Payment received. Booking is waiting for business confirmation.`
+
+### State 4
+
+`Payment not completed. Please try again.`
+
+## Implementation note
+
+The backend currently has the payment finalization path.
+
+The frontend should treat the backend as the source of truth.
